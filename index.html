@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Xadrez 2 Jogadores | 2-Player Chess</title>
+<style>
+  :root{
+    --bg:#12151c; --panel:#1b2029; --line:#2c3340; --txt:#e8ecf3; --dim:#93a0b4;
+    --light:#eddfc6; --dark:#8a6242; --sel:#f0d264; --mv:#7fd1a0; --chk:#e2624f; --acc:#63a6ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font-family:"Segoe UI",system-ui,sans-serif;
+       display:flex;flex-direction:column;align-items:center;padding:20px 12px 40px;min-height:100vh}
+  header{width:100%;max-width:820px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  h1{font-size:1.5rem;letter-spacing:-.5px}
+  #subtitle{color:var(--dim);font-size:.85rem;margin-top:2px}
+  #langToggle{background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:999px;
+       padding:8px 14px;cursor:pointer;font-weight:600;font-size:.8rem;letter-spacing:.5px}
+  #langToggle:hover{border-color:var(--acc)}
+  main{display:flex;gap:22px;margin-top:22px;flex-wrap:wrap;justify-content:center;width:100%;max-width:820px}
+  #boardWrap{position:relative}
+  #board{display:grid;grid-template-columns:repeat(8,58px);grid-template-rows:repeat(8,58px);
+       border:6px solid var(--panel);border-radius:8px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+  .sq{display:flex;align-items:center;justify-content:center;font-size:40px;line-height:1;cursor:pointer;
+       position:relative;user-select:none}
+  .sq.light{background:var(--light)} .sq.dark{background:var(--dark)}
+  .sq.sel{box-shadow:inset 0 0 0 4px var(--sel)}
+  .sq.check{box-shadow:inset 0 0 0 4px var(--chk)}
+  .sq .dot{position:absolute;width:16px;height:16px;border-radius:50%;background:var(--mv);opacity:.85}
+  .sq.cap .dot{width:100%;height:100%;border-radius:0;background:transparent;
+       box-shadow:inset 0 0 0 5px var(--mv);opacity:.9}
+  .sq .co{position:absolute;font-size:9px;font-weight:700;opacity:.55;color:#000}
+  .sq .co.f{bottom:2px;right:3px} .sq .co.r{top:2px;left:3px}
+  .pc{position:relative;z-index:2;text-shadow:0 2px 3px rgba(0,0,0,.35)}
+  .pc.w{color:#fff} .pc.b{color:#1a1a1a}
+  aside{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;
+       width:260px;display:flex;flex-direction:column;gap:12px}
+  #status{font-weight:700;font-size:1rem;min-height:24px}
+  #status.alert{color:var(--chk)}
+  #turnBox{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:.85rem}
+  #turnDot{width:14px;height:14px;border-radius:50%;background:#fff;border:1px solid #999}
+  h2{font-size:.75rem;text-transform:uppercase;letter-spacing:1px;color:var(--dim)}
+  #moves{height:180px;overflow-y:auto;background:#141821;border:1px solid var(--line);border-radius:6px;
+       padding:8px;font-family:ui-monospace,Consolas,monospace;font-size:.8rem;line-height:1.6}
+  #moves .num{color:var(--dim)}
+  .btns{display:flex;gap:8px}
+  button.act{flex:1;background:#242c39;border:1px solid var(--line);color:var(--txt);border-radius:6px;
+       padding:9px;cursor:pointer;font-weight:600;font-size:.82rem}
+  button.act:hover{border-color:var(--acc);color:var(--acc)}
+  #help{color:var(--dim);font-size:.75rem;line-height:1.5}
+  #promo{position:absolute;inset:0;background:rgba(10,12,17,.88);display:none;align-items:center;
+       justify-content:center;flex-direction:column;gap:12px;border-radius:8px;z-index:9}
+  #promo.on{display:flex}
+  #promoTitle{font-size:.85rem;color:var(--dim)}
+  #promoRow{display:flex;gap:8px}
+  .pbtn{width:56px;height:56px;font-size:36px;background:var(--panel);border:1px solid var(--line);
+       border-radius:8px;cursor:pointer;color:#fff}
+  .pbtn:hover{border-color:var(--sel)}
+  @media(max-width:700px){#board{grid-template-columns:repeat(8,40px);grid-template-rows:repeat(8,40px)}.sq{font-size:28px}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="title">Xadrez — 2 Jogadores</h1>
+    <div id="subtitle">Humano vs. Humano, no mesmo dispositivo.</div>
+  </div>
+  <button id="langToggle" type="button">EN</button>
+</header>
+
+<main>
+  <div id="boardWrap">
+    <div id="board"></div>
+    <div id="promo">
+      <div id="promoTitle">Escolha a promoção</div>
+      <div id="promoRow">
+        <button class="pbtn" data-p="q" type="button">&#9819;</button>
+        <button class="pbtn" data-p="r" type="button">&#9820;</button>
+        <button class="pbtn" data-p="b" type="button">&#9821;</button>
+        <button class="pbtn" data-p="n" type="button">&#9822;</button>
+      </div>
+    </div>
+  </div>
+
+  <aside>
+    <div id="status">Vez das brancas</div>
+    <div id="turnBox"><span id="turnDot"></span><span id="turnLabel">Brancas jogam</span></div>
+    <div>
+      <h2 id="movesTitle">Lances</h2>
+      <div id="moves"></div>
+    </div>
+    <div class="btns">
+      <button class="act" id="undoBtn" type="button">Desfazer</button>
+      <button class="act" id="resetBtn" type="button">Reiniciar</button>
+    </div>
+    <div id="help">Clique numa peça e depois na casa de destino. Roque, en passant e promoção incluídos.</div>
+  </aside>
+</main>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- i18n ---------------- */
+  var I18N = {
+    pt:{
+      lang:"pt", btn:"EN", htmlLang:"pt-BR",
+      title:"Xadrez — 2 Jogadores",
+      subtitle:"Humano vs. Humano, no mesmo dispositivo.",
+      movesTitle:"Lances", undo:"Desfazer", reset:"Reiniciar",
+      help:"Clique numa peça e depois na casa de destino. Roque, en passant e promoção incluídos.",
+      white:"Brancas", black:"Pretas",
+      turn:function(c){return (c==="w"?"Brancas":"Pretas")+" jogam";},
+      turnStatus:function(c){return "Vez das "+(c==="w"?"brancas":"pretas");},
+      check:function(c){return "Xeque nas "+(c==="w"?"brancas":"pretas")+"!";},
+      mate:function(c){return "Xeque-mate! "+(c==="w"?"Pretas":"Brancas")+" vencem.";},
+      stale:"Empate por afogamento (rei afogado).",
+      promo:"Escolha a promoção"
+    },
+    en:{
+      lang:"en", btn:"PT", htmlLang:"en",
+      title:"Chess — 2 Players",
+      subtitle:"Human vs. Human, same device.",
+      movesTitle:"Moves", undo:"Undo", reset:"Reset",
+      help:"Click a piece, then click the target square. Castling, en passant and promotion included.",
+      white:"White", black:"Black",
+      turn:function(c){return (c==="w"?"White":"Black")+" to move";},
+      turnStatus:function(c){return (c==="w"?"White":"Black")+"'s turn";},
+      check:function(c){return (c==="w"?"White":"Black")+" is in check!";},
+      mate:function(c){return "Checkmate! "+(c==="w"?"Black":"White")+" wins.";},
+      stale:"Draw by stalemate.",
+      promo:"Choose promotion"
+    }
+  };
+  var lang = "pt";
+  function T(){ return I18N[lang]; }
+
+  /* ---------------- engine ---------------- */
+  var FILES = "abcdefgh";
+  function idx(r,c){ return r*8+c; }
+  function rowOf(i){ return Math.floor(i/8); }
+  function colOf(i){ return i%8; }
+  function sqName(i){ return FILES[colOf(i)] + (8-rowOf(i)); }
+
+  function initialBoard(){
+    var b = new Array(64).fill(null);
+    var back = ["r","n","b","q","k","b","n","r"];
+    for(var c=0;c<8;c++){
+      b[idx(0,c)] = {t:back[c], col:"b"};
+      b[idx(1,c)] = {t:"p", col:"b"};
+      b[idx(6,c)] = {t:"p", col:"w"};
+      b[idx(7,c)] = {t:back[c], col:"w"};
+    }
+    return b;
+  }
+  function newState(){
+    return { board:initialBoard(), turn:"w", ep:null,
+             castle:{wK:true,wQ:true,bK:true,bQ:true} };
+  }
+  function cloneState(s){
+    return { board:s.board.map(function(p){ return p ? {t:p.t,col:p.col} : null; }),
+             turn:s.turn, ep:s.ep, castle:{wK:s.castle.wK,wQ:s.castle.wQ,bK:s.castle.bK,bQ:s.castle.bQ} };
+  }
+
+  function pieceMoves(s, from, noCastle){
+    var p = s.board[from];
+    if(!p) return [];
+    var r = rowOf(from), c = colOf(from), out = [];
+    var enemy = p.col === "w" ? "b" : "w";
+    function add(rr,cc){
+      if(rr<0||rr>7||cc<0||cc>7) return false;
+      var t = s.board[idx(rr,cc)];
+      if(!t){ out.push(idx(rr,cc)); return true; }
+      if(t.col === enemy) out.push(idx(rr,cc));
+      return false;
+    }
+    if(p.t === "p"){
+      var dir = p.col === "w" ? -1 : 1;
+      var start = p.col === "w" ? 6 : 1;
+      if(r+dir >= 0 && r+dir <= 7 && !s.board[idx(r+dir,c)]){
+        out.push(idx(r+dir,c));
+        if(r === start && !s.board[idx(r+2*dir,c)]) out.push(idx(r+2*dir,c));
+      }
+      [-1,1].forEach(function(dc){
+        var rr = r+dir, cc = c+dc;
+        if(rr<0||rr>7||cc<0||cc>7) return;
+        var t = s.board[idx(rr,cc)];
+        if(t && t.col === enemy) out.push(idx(rr,cc));
+        else if(!t && s.ep === idx(rr,cc)) out.push(idx(rr,cc));
+      });
+    } else if(p.t === "n"){
+      [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]].forEach(function(d){ add(r+d[0], c+d[1]); });
+    } else if(p.t === "k"){
+      [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]].forEach(function(d){ add(r+d[0], c+d[1]); });
+      if(!noCastle && !inCheck(s, p.col)){
+        var row = p.col === "w" ? 7 : 0;
+        if(from === idx(row,4)){
+          var ck = p.col === "w" ? s.castle.wK : s.castle.bK;
+          var cq = p.col === "w" ? s.castle.wQ : s.castle.bQ;
+          var rk = s.board[idx(row,7)], rq = s.board[idx(row,0)];
+          if(ck && rk && rk.t === "r" && rk.col === p.col &&
+             !s.board[idx(row,5)] && !s.board[idx(row,6)] &&
+             !attacked(s, idx(row,5), enemy) && !attacked(s, idx(row,6), enemy)) out.push(idx(row,6));
+          if(cq && rq && rq.t === "r" && rq.col === p.col &&
+             !s.board[idx(row,1)] && !s.board[idx(row,2)] && !s.board[idx(row,3)] &&
+             !attacked(s, idx(row,3), enemy) && !attacked(s, idx(row,2), enemy)) out.push(idx(row,2));
+        }
+      }
+    } else {
+      var dirs = p.t === "r" ? [[-1,0],[1,0],[0,-1],[0,1]]
+               : p.t === "b" ? [[-1,-1],[-1,1],[1,-1],[1,1]]
+               : [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+      dirs.forEach(function(d){
+        var rr = r+d[0], cc = c+d[1];
+        while(add(rr,cc)){ rr += d[0]; cc += d[1]; }
+      });
+    }
+    return out;
+  }
+
+  function attacksFrom(s, from){
+    var p = s.board[from];
+    if(!p) return [];
+    if(p.t === "p"){
+      var r = rowOf(from), c = colOf(from), dir = p.col === "w" ? -1 : 1, out = [];
+      [-1,1].forEach(function(dc){
+        var rr = r+dir, cc = c+dc;
+        if(rr>=0 && rr<=7 && cc>=0 && cc<=7) out.push(idx(rr,cc));
+      });
+      return out;
+    }
+    return pieceMoves(s, from, true);
+  }
+  function attacked(s, sq, byColor){
+    for(var i=0;i<64;i++){
+      var p = s.board[i];
+      if(p && p.col === byColor && attacksFrom(s, i).indexOf(sq) !== -1) return true;
+    }
+    return false;
+  }
+  function findKing(s, col){
+    for(var i=0;i<64;i++){
+      var p = s.board[i];
+      if(p && p.t === "k" && p.col === col) return i;
+    }
+    return -1;
+  }
+  function inCheck(s, col){
+    var k = findKing(s, col);
+    return k >= 0 && attacked(s, k, col === "w" ? "b" : "w");
+  }
+
+  function doMove(s, from, to, promo){
+    var n = cloneState(s);
+    var p = n.board[from];
+    if(!p) return n;
+    var r = rowOf(from), c = colOf(from), tr = rowOf(to), tc = colOf(to);
+    var cap = n.board[to];
+    var castled = null;
+    if(p.t === "p" && to === s.ep && !cap){
+      cap = n.board[idx(r,tc)];
+      n.board[idx(r,tc)] = null;
+    }
+    if(p.t === "k" && Math.abs(tc-c) === 2){
+      if(tc === 6){ n.board[idx(r,5)] = n.board[idx(r,7)]; n.board[idx(r,7)] = null; castled = "O-O"; }
+      else { n.board[idx(r,3)] = n.board[idx(r,0)]; n.board[idx(r,0)] = null; castled = "O-O-O"; }
+    }
+    n.board[to] = p;
+    n.board[from] = null;
+    var promoted = false;
+    if(p.t === "p" && (tr === 0 || tr === 7)){
+      n.board[to] = {t: promo || "q", col: p.col};
+      promoted = true;
+    }
+    n.ep = (p.t === "p" && Math.abs(tr-r) === 2) ? idx((r+tr)/2, c) : null;
+    if(p.t === "k"){
+      if(p.col === "w"){ n.castle.wK = false; n.castle.wQ = false; }
+      else { n.castle.bK = false; n.castle.bQ = false; }
+    }
+    if(from === 56 || to === 56) n.castle.wQ = false;
+    if(from === 63 || to === 63) n.castle.wK = false;
+    if(from === 0  || to === 0)  n.castle.bQ = false;
+    if(from === 7  || to === 7)  n.castle.bK = false;
+    n.turn = p.col === "w" ? "b" : "w";
+    n.meta = {piece:p.t, col:p.col, cap:cap, castled:castled, promoted:promoted,
+              promo:promo || "q", from:from, to:to};
+    return n;
+  }
+
+  function legalMoves(s, from){
+    var p = s.board[from];
+    if(!p || p.col !== s.turn) return [];
+    return pieceMoves(s, from, false).filter(function(to){
+      return !inCheck(doMove(s, from, to, "q"), p.col);
+    });
+  }
+  function allLegal(s){
+    var res = [];
+    for(var i=0;i<64;i++){
+      var p = s.board[i];
+      if(p && p.col === s.turn){
+        legalMoves(s, i).forEach(function(to){ res.push([i,to]); });
+      }
+    }
+    return res;
+  }
+  function isPromotion(s, from, to){
+    var p = s.board[from];
+    return !!p && p.t === "p" && (rowOf(to) === 0 || rowOf(to) === 7);
+  }
+  function statusOf(s){
+    var moves = allLegal(s);
+    var chk = inCheck(s, s.turn);
+    if(moves.length === 0) return chk ? "checkmate" : "stalemate";
+    return chk ? "check" : "playing";
+  }
+
+  function notation(m){
+    if(m.castled) return m.castled;
+    var L = {p:"", n:"N", b:"B", r:"R", q:"Q", k:"K"};
+    var s = L[m.piece] + sqName(m.from) + (m.cap ? "x" : "-") + sqName(m.to);
+    if(m.promoted) s += "=" + L[m.promo].toUpperCase() || "=Q";
+    return s;
+  }
+
+  /* ---------------- app state ---------------- */
+  var GLYPH = {
+    w:{k:"♔", q:"♕", r:"♖", b:"♗", n:"♘", p:"♙"},
+    b:{k:"♚", q:"♛", r:"♜", b:"♝", n:"♞", p:"♟"}
+  };
+  var state, history, moveLog, selected, pending, over;
+
+  function reset(){
+    state = newState();
+    history = [];
+    moveLog = [];
+    selected = null;
+    pending = null;
+    over = false;
+    var pr = document.getElementById("promo");
+    if(pr) pr.classList.remove("on");
+    render();
+  }
+
+  function selectSquare(i){
+    if(over || pending) return;
+    var p = state.board[i];
+    if(selected === null){
+      if(p && p.col === state.turn && legalMoves(state, i).length) selected = i;
+    } else if(selected === i){
+      selected = null;
+    } else if(p && p.col === state.turn){
+      selected = legalMoves(state, i).length ? i : null;
+    } else {
+      if(legalMoves(state, selected).indexOf(i) !== -1){
+        if(isPromotion(state, selected, i)){
+          pending = {from:selected, to:i};
+          selected = null;
+          render();
+          document.getElementById("promo").classList.add("on");
+          return;
+        }
+        applyMove(selected, i, "q");
+        selected = null;
+      } else {
+        selected = null;
+      }
+    }
+    render();
+  }
+
+  function applyMove(from, to, promo){
+    var next = doMove(state, from, to, promo);
+    history.push(cloneState(state));
+    moveLog.push(notation(next.meta));
+    state = next;
+    var st = statusOf(state);
+    over = (st === "checkmate" || st === "stalemate");
+  }
+
+  function undo(){
+    if(!history.length) return;
+    state = history.pop();
+    moveLog.pop();
+    selected = null;
+    pending = null;
+    over = false;
+    document.getElementById("promo").classList.remove("on");
+    render();
+  }
+
+  function setLang(l){
+    if(l !== "pt" && l !== "en") return;
+    lang = l;
+    var t = T();
+    document.documentElement.lang = t.htmlLang;
+    document.getElementById("title").textContent = t.title;
+    document.getElementById("subtitle").textContent = t.subtitle;
+    document.getElementById("langToggle").textContent = t.btn;
+    document.getElementById("movesTitle").textContent = t.movesTitle;
+    document.getElementById("undoBtn").textContent = t.undo;
+    document.getElementById("resetBtn").textContent = t.reset;
+    document.getElementById("help").textContent = t.help;
+    document.getElementById("promoTitle").textContent = t.promo;
+    render();
+  }
+
+  /* ---------------- render ---------------- */
+  function render(){
+    var board = document.getElementById("board");
+    if(!board) return;
+    var t = T();
+    var moves = selected !== null ? legalMoves(state, selected) : [];
+    var st = statusOf(state);
+    var kingSq = (st === "check" || st === "checkmate") ? findKing(state, state.turn) : -1;
+    board.innerHTML = "";
+    for(var i=0;i<64;i++){
+      var r = rowOf(i), c = colOf(i);
+      var d = document.createElement("div");
+      d.className = "sq " + ((r+c) % 2 === 0 ? "light" : "dark");
+      d.dataset.i = String(i);
+      d.setAttribute("data-sq", sqName(i));
+      if(i === selected) d.classList.add("sel");
+      if(i === kingSq) d.classList.add("check");
+      var p = state.board[i];
+      if(p){
+        var sp = document.createElement("span");
+        sp.className = "pc " + p.col;
+        sp.textContent = GLYPH[p.col][p.t];
+        d.appendChild(sp);
+      }
+      if(moves.indexOf(i) !== -1){
+        if(p || (state.board[selected] && state.board[selected].t === "p" && i === state.ep)) d.classList.add("cap");
+        var dot = document.createElement("span");
+        dot.className = "dot";
+        d.appendChild(dot);
+      }
+      if(c === 7){
+        var rl = document.createElement("span");
+        rl.className = "co r";
+        rl.textContent = String(8-r);
+        d.appendChild(rl);
+      }
+      if(r === 7){
+        var fl = document.createElement("span");
+        fl.className = "co f";
+        fl.textContent = FILES[c];
+        d.appendChild(fl);
+      }
+      d.addEventListener("click", onSquareClick);
+      board.appendChild(d);
+    }
+
+    var status = document.getElementById("status");
+    status.classList.remove("alert");
+    if(st === "checkmate"){ status.textContent = t.mate(state.turn); status.classList.add("alert"); }
+    else if(st === "stalemate"){ status.textContent = t.stale; }
+    else if(st === "check"){ status.textContent = t.check(state.turn); status.classList.add("alert"); }
+    else { status.textContent = t.turnStatus(state.turn); }
+
+    document.getElementById("turnLabel").textContent = t.turn(state.turn);
+    document.getElementById("turnDot").style.background = state.turn === "w" ? "#ffffff" : "#1a1a1a";
+
+    var ml = document.getElementById("moves");
+    var html = "";
+    for(var k=0;k<moveLog.length;k+=2){
+      html += '<div><span class="num">' + (k/2+1) + '.</span> ' + moveLog[k] +
+              (moveLog[k+1] ? " " + moveLog[k+1] : "") + "</div>";
+    }
+    ml.innerHTML = html;
+    ml.scrollTop = ml.scrollHeight;
+  }
+
+  function onSquareClick(e){
+    var el = e.currentTarget;
+    selectSquare(parseInt(el.dataset.i, 10));
+  }
+
+  /* ---------------- wiring ---------------- */
+  function boot(){
+    document.getElementById("langToggle").addEventListener("click", function(){
+      setLang(lang === "pt" ? "en" : "pt");
+    });
+    document.getElementById("resetBtn").addEventListener("click", reset);
+    document.getElementById("undoBtn").addEventListener("click", undo);
+    Array.prototype.forEach.call(document.querySelectorAll(".pbtn"), function(b){
+      b.addEventListener("click", function(){
+        if(!pending) return;
+        applyMove(pending.from, pending.to, b.dataset.p);
+        pending = null;
+        document.getElementById("promo").classList.remove("on");
+        render();
+      });
+    });
+    reset();
+    setLang("pt");
+  }
+
+  /* public API (used by tests) */
+  window.__chess = {
+    get state(){ return state; },
+    get lang(){ return lang; },
+    get log(){ return moveLog.slice(); },
+    idx: idx, sqName: sqName,
+    setLang: setLang,
+    reset: reset,
+    undo: undo,
+    select: selectSquare,
+    legalMoves: function(from){ return legalMoves(state, from); },
+    allLegal: function(){ return allLegal(state); },
+    status: function(){ return statusOf(state); },
+    inCheck: function(col){ return inCheck(state, col); },
+    move: function(from, to, promo){
+      if(over) return false;
+      if(legalMoves(state, from).indexOf(to) === -1) return false;
+      applyMove(from, to, promo || "q");
+      render();
+      return true;
+    },
+    pieceAt: function(i){ return state.board[i]; }
+  };
+
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
+</body>
+</html>
